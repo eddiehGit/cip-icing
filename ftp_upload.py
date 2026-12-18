@@ -15,11 +15,27 @@ import ftplib
 import glob
 import os
 import sys
+import time
 
 KEEP = 3
+# Seconds to wait before each new try when the host doesn't answer or drops the connection.
+RETRY_WAITS = (15, 45, 90)
 
 
 def main(out_dir):
+    for wait in RETRY_WAITS + (None,):
+        try:
+            return upload(out_dir)
+        except ftplib.error_perm:
+            raise   # refused (wrong password, no permission): trying again won't help
+        except ftplib.all_errors as e:
+            if wait is None:
+                raise
+            print(f"upload failed ({type(e).__name__}: {e}), trying again in {wait} s", flush=True)
+            time.sleep(wait)
+
+
+def upload(out_dir):
     host = os.environ["FTP_HOST"]
     user = os.environ["FTP_USER"]
     password = os.environ["FTP_PASSWORD"]
